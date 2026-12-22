@@ -696,15 +696,92 @@
       }
     })();
 
-    setProgress(0, "\u8f7d\u5165\u4e2d\u2026");
-    var fetches = [];
-    for (var i = 0; i < PARTS; i++) {
-      fetches.push(fetchPart(i));
+    var CACHE_VER = "20261222-1";
+
+    function cacheRead() {
+      return new Promise(function (res) {
+        if (!window.indexedDB) {
+          res(null);
+          return;
+        }
+        var r = indexedDB.open("undert-zh-parts", 1);
+        r.onupgradeneeded = function () {
+          r.result.createObjectStore("parts");
+        };
+        r.onerror = function () {
+          res(null);
+        };
+        r.onsuccess = function () {
+          try {
+            var st = r.result.transaction("parts", "readonly").objectStore("parts");
+            st.get("ver").onsuccess = function (e) {
+              if (e.target.result !== CACHE_VER) {
+                res(null);
+                return;
+              }
+              var parts = new Array(PARTS);
+              var left = PARTS;
+              for (var i = 0; i < PARTS; i++) {
+                (function (i) {
+                  st.get("p" + i).onsuccess = function (e2) {
+                    parts[i] = e2.target.result;
+                    if (--left === 0) {
+                      for (var k = 0; k < PARTS; k++) {
+                        if (!parts[k]) {
+                          res(null);
+                          return;
+                        }
+                      }
+                      res(parts);
+                    }
+                  };
+                })(i);
+              }
+            };
+          } catch (e) {
+            res(null);
+          }
+        };
+      });
     }
-    Promise.all(fetches)
-      .then(function (blobs) {
-        setProgress(100, "\u542f\u52a8\u4e2d\u2026");
-        start(URL.createObjectURL(new Blob(blobs)));
+
+    function cacheWrite(blobs) {
+      try {
+        var r = indexedDB.open("undert-zh-parts", 1);
+        r.onupgradeneeded = function () {
+          r.result.createObjectStore("parts");
+        };
+        r.onsuccess = function () {
+          try {
+            var tx = r.result.transaction("parts", "readwrite");
+            var st = tx.objectStore("parts");
+            st.clear();
+            for (var i = 0; i < PARTS; i++) {
+              st.put(blobs[i], "p" + i);
+            }
+            st.put(CACHE_VER, "ver");
+          } catch (e) {}
+        };
+      } catch (e) {}
+    }
+
+    setProgress(0, "\u8f7d\u5165\u4e2d\u2026");
+    cacheRead()
+      .then(function (cached) {
+        if (cached) {
+          setProgress(100, "\u4ece\u7f13\u5b58\u8f7d\u5165\u2026");
+          start(URL.createObjectURL(new Blob(cached)));
+          return;
+        }
+        var fetches = [];
+        for (var i = 0; i < PARTS; i++) {
+          fetches.push(fetchPart(i));
+        }
+        return Promise.all(fetches).then(function (blobs) {
+          cacheWrite(blobs);
+          setProgress(100, "\u542f\u52a8\u4e2d\u2026");
+          start(URL.createObjectURL(new Blob(blobs)));
+        });
       })
       .catch(function (err) {
         console.error("load failed:", err);
