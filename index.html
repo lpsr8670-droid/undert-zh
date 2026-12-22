@@ -531,9 +531,12 @@
       });
     }
 
-    function loadScript(src) {
+    function loadScript(src, onload) {
       var el = document.createElement("script");
       el.src = src;
+      if (onload) {
+        el.addEventListener("load", onload);
+      }
       document.body.appendChild(el);
     }
 
@@ -558,8 +561,9 @@
         }
         return originalOpen.apply(this, [method, url].concat(rest));
       };
-      loadScript("index.js");
-      loadScript("runner.js");
+      loadScript("index.js", function () {
+        loadScript("runner.js");
+      });
     }
 
     (function watchCanvas() {
