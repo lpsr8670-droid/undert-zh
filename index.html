@@ -340,35 +340,30 @@
         touch-action: none;
       }
       #touchui[hidden] { display: none !important; }
-      #stick {
-        position: relative;
-        width: 140px;
-        height: 140px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.07);
-        border: 2px solid rgba(255, 255, 255, 0.22);
-        pointer-events: auto;
-        touch-action: none;
+      #dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(3, 46px);
+        gap: 4px;
+        pointer-events: none;
       }
-      #stickKnob {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 58px;
-        height: 58px;
-        margin: -29px 0 0 -29px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.25);
-        border: 2px solid rgba(255, 255, 255, 0.35);
-        will-change: transform;
+      #dpad .tbtn {
+        width: 46px;
+        height: 46px;
+        border-radius: 8px;
+        font-size: 15px;
       }
+      #dpad .tbtn[data-kc="38"] { grid-area: 1 / 2; }
+      #dpad .tbtn[data-kc="37"] { grid-area: 2 / 1; }
+      #dpad .tbtn[data-kc="39"] { grid-area: 2 / 3; }
+      #dpad .tbtn[data-kc="40"] { grid-area: 3 / 2; }
       #keys {
         display: grid;
         grid-template-columns: repeat(2, 60px);
         grid-gap: 12px;
         pointer-events: none;
       }
-      #keys .tbtn {
+      .tbtn {
         width: 60px;
         height: 60px;
         border-radius: 50%;
@@ -382,7 +377,7 @@
         pointer-events: auto;
         padding: 0;
       }
-      #keys .tbtn.on { background: rgba(255, 255, 255, 0.38); }
+      .tbtn.on { background: rgba(255, 255, 255, 0.38); }
       #fsbtn {
         position: fixed;
         top: 10px;
@@ -419,7 +414,12 @@
       })();
     </script>
     <div id="touchui" hidden>
-      <div id="stick"><div id="stickKnob"></div></div>
+      <div id="dpad">
+        <button class="tbtn" data-kc="38">&#9650;</button>
+        <button class="tbtn" data-kc="37">&#9664;</button>
+        <button class="tbtn" data-kc="39">&#9654;</button>
+        <button class="tbtn" data-kc="40">&#9660;</button>
+      </div>
       <div id="keys">
         <button class="tbtn" data-kc="90">Z</button>
         <button class="tbtn" data-kc="88">X</button>
@@ -617,66 +617,6 @@
         var target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
         target.dispatchEvent(ev);
       }
-
-      var stick = document.getElementById("stick");
-      var knob = document.getElementById("stickKnob");
-      var padId = null;
-      var dirs = [];
-      var DEAD = 0.34;
-
-      function setDirs(next) {
-        dirs.forEach(function (kc) {
-          if (next.indexOf(kc) < 0) send("keyup", kc);
-        });
-        next.forEach(function (kc) {
-          if (dirs.indexOf(kc) < 0) send("keydown", kc);
-        });
-        dirs = next;
-      }
-
-      function move(e) {
-        var r = stick.getBoundingClientRect();
-        var max = r.width / 2;
-        var dx = e.clientX - (r.left + max);
-        var dy = e.clientY - (r.top + max);
-        var len = Math.sqrt(dx * dx + dy * dy);
-        if (len > max) {
-          dx *= max / len;
-          dy *= max / len;
-        }
-        knob.style.transform = "translate(" + dx + "px," + dy + "px)";
-        var t = max * DEAD;
-        var next = [];
-        if (dx < -t) next.push(37);
-        if (dx > t) next.push(39);
-        if (dy < -t) next.push(38);
-        if (dy > t) next.push(40);
-        setDirs(next);
-      }
-
-      function endPad(e) {
-        if (padId !== e.pointerId) {
-          return;
-        }
-        padId = null;
-        knob.style.transform = "";
-        setDirs([]);
-      }
-
-      stick.addEventListener("pointerdown", function (e) {
-        padId = e.pointerId;
-        stick.setPointerCapture(padId);
-        move(e);
-        e.preventDefault();
-      });
-      stick.addEventListener("pointermove", function (e) {
-        if (padId === e.pointerId) {
-          move(e);
-          e.preventDefault();
-        }
-      });
-      stick.addEventListener("pointerup", endPad);
-      stick.addEventListener("pointercancel", endPad);
 
       Array.prototype.forEach.call(document.querySelectorAll(".tbtn"), function (b) {
         var kc = parseInt(b.getAttribute("data-kc"), 10);
