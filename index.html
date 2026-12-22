@@ -649,34 +649,78 @@
         });
       }
 
-      Array.prototype.forEach.call(document.querySelectorAll(".tbtn"), function (b) {
-        var kcs = b.getAttribute("data-kc").split(",").map(function (s) {
+      function kcsOf(b) {
+        return b.getAttribute("data-kc").split(",").map(function (s) {
           return parseInt(s, 10);
         });
-        var ids = {};
-        b.addEventListener("pointerdown", function (e) {
-          if (ids[e.pointerId]) {
-            return;
+      }
+      var btns = Array.prototype.slice.call(document.querySelectorAll("#touchui .tbtn"));
+      function btnAt(x, y) {
+        var best = null;
+        var bestD = 24;
+        btns.forEach(function (b) {
+          var r = b.getBoundingClientRect();
+          var dx = Math.max(r.left - x, 0, x - r.right);
+          var dy = Math.max(r.top - y, 0, y - r.bottom);
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < bestD) {
+            bestD = d;
+            best = b;
           }
-          b.setPointerCapture(e.pointerId);
-          ids[e.pointerId] = true;
-          b.classList.add("on");
-          keyDown(kcs);
-          e.preventDefault();
         });
-        function up(e) {
-          if (!ids[e.pointerId]) {
-            return;
-          }
-          delete ids[e.pointerId];
-          if (!Object.keys(ids).length) {
-            b.classList.remove("on");
-          }
-          keyUp(kcs);
+        return best;
+      }
+      var ptrs = {};
+      function setPtr(id, btn) {
+        var prev = ptrs[id];
+        if (prev === btn) {
+          return;
         }
-        b.addEventListener("pointerup", up);
-        b.addEventListener("pointercancel", up);
+        if (prev) {
+          keyUp(kcsOf(prev));
+          prev.classList.remove("on");
+        }
+        if (btn) {
+          keyDown(kcsOf(btn));
+          btn.classList.add("on");
+        }
+        if (btn) {
+          ptrs[id] = btn;
+        } else {
+          delete ptrs[id];
+        }
+      }
+      ui.addEventListener("pointerdown", function (e) {
+        var b = btnAt(e.clientX, e.clientY);
+        if (!b) {
+          return;
+        }
+        ui.setPointerCapture(e.pointerId);
+        setPtr(e.pointerId, b);
+        e.preventDefault();
       });
+      document.addEventListener("pointerdown", function (e) {
+        if (e.target === ui || (e.target.closest && e.target.closest("#touchui"))) {
+          return;
+        }
+        if (ptrs[e.pointerId]) {
+          setPtr(e.pointerId, null);
+        }
+      });
+      ui.addEventListener("pointermove", function (e) {
+        if (!ui.hasPointerCapture || !ui.hasPointerCapture(e.pointerId)) {
+          return;
+        }
+        setPtr(e.pointerId, btnAt(e.clientX, e.clientY));
+        e.preventDefault();
+      });
+      function release(e) {
+        if (ptrs[e.pointerId] || (ui.hasPointerCapture && ui.hasPointerCapture(e.pointerId))) {
+          setPtr(e.pointerId, null);
+        }
+      }
+      ui.addEventListener("pointerup", release);
+      ui.addEventListener("pointercancel", release);
 
       var fsb = document.getElementById("fsbtn");
       if (fsb) {
@@ -692,7 +736,7 @@
       }
     })();
 
-    var PAGE_VER = "dpad2";
+    var PAGE_VER = "dpad3";
     (function checkUpdate() {
       function chk() {
         fetch("index.html?ts=" + Date.now(), { cache: "no-store" })
