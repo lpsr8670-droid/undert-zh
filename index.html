@@ -401,6 +401,23 @@
 </style>
   </head>
   <body>
+    <div id="errbox" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:rgba(120,0,0,.85);color:#fff;font:12px/1.35 monospace;padding:6px;white-space:pre-wrap;max-height:45%;overflow:auto;"></div>
+    <script>
+      (function () {
+        var box = document.getElementById("errbox");
+        function show(msg) {
+          box.style.display = "block";
+          box.textContent += msg + "\n";
+        }
+        window.addEventListener("error", function (e) {
+          show("ERR: " + (e.message || e.error) + (e.filename ? " @" + e.filename + ":" + e.lineno : ""));
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e.reason;
+          show("REJECT: " + (r && (r.stack || r.message) ? (r.message || r.stack) : r));
+        });
+      })();
+    </script>
     <div id="touchui" hidden>
       <div id="stick"><div id="stickKnob"></div></div>
       <div id="keys">
@@ -418,6 +435,7 @@
       tabindex="-1"
     >
     </canvas>
+    <div id="output-container" hidden></div>
     <div id="pauseMenuContainer" hidden>
       <div id="pauseMenuBorder">
         <div id="pauseMenu">
