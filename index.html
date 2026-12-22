@@ -692,23 +692,23 @@
           delete ptrs[id];
         }
       }
-      ui.addEventListener("pointerdown", function (e) {
-        var b = btnAt(e.clientX, e.clientY);
-        if (!b) {
+      var fsb = document.getElementById("fsbtn");
+      document.addEventListener("pointerdown", function (e) {
+        if (fsb && (e.target === fsb || (e.target.closest && e.target.closest("#fsbtn")))) {
           return;
         }
-        ui.setPointerCapture(e.pointerId);
-        setPtr(e.pointerId, b);
-        e.preventDefault();
-      });
-      document.addEventListener("pointerdown", function (e) {
-        if (e.target === ui || (e.target.closest && e.target.closest("#touchui"))) {
+        var b = btnAt(e.clientX, e.clientY);
+        if (b) {
+          try { ui.setPointerCapture(e.pointerId); } catch (err) {}
+          setPtr(e.pointerId, b);
+          e.preventDefault();
+          e.stopPropagation();
           return;
         }
         if (ptrs[e.pointerId]) {
           setPtr(e.pointerId, null);
         }
-      });
+      }, true);
       ui.addEventListener("pointermove", function (e) {
         if (!ui.hasPointerCapture || !ui.hasPointerCapture(e.pointerId)) {
           return;
@@ -723,22 +723,47 @@
       }
       ui.addEventListener("pointerup", release);
       ui.addEventListener("pointercancel", release);
+      ui.addEventListener("lostpointercapture", release);
 
-      var fsb = document.getElementById("fsbtn");
       if (fsb) {
         fsb.addEventListener("click", function (e) {
           e.preventDefault();
           var el = document.documentElement;
           if (document.fullscreenElement) {
-            document.exitFullscreen && document.exitFullscreen();
+            document.exitFullscreen && document.exitFullscreen().then(kickAspect, function () {});
           } else if (el.requestFullscreen) {
-            el.requestFullscreen().catch(function () {});
+            el.requestFullscreen().then(kickAspect, function () {});
           }
+          kickAspect();
         });
       }
     })();
 
-    var PAGE_VER = "zh1";
+    function kickAspect() {
+      if (typeof window.ensureAspectRatio !== "function") {
+        return;
+      }
+      window.ensureAspectRatio();
+      requestAnimationFrame(function () {
+        window.ensureAspectRatio();
+        requestAnimationFrame(function () { window.ensureAspectRatio(); });
+      });
+      setTimeout(function () { window.ensureAspectRatio(); }, 100);
+      setTimeout(function () { window.ensureAspectRatio(); }, 350);
+      setTimeout(function () { window.ensureAspectRatio(); }, 900);
+    }
+    window.addEventListener("fullscreenchange", kickAspect);
+    window.addEventListener("webkitfullscreenchange", kickAspect);
+    window.addEventListener("orientationchange", kickAspect);
+    window.addEventListener("resize", kickAspect);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", kickAspect);
+    }
+    if (screen.orientation && screen.orientation.addEventListener) {
+      screen.orientation.addEventListener("change", kickAspect);
+    }
+
+    var PAGE_VER = "zh2";
     (function checkUpdate() {
       function chk() {
         fetch("index.html?ts=" + Date.now(), { cache: "no-store" })
