@@ -763,7 +763,7 @@
       screen.orientation.addEventListener("change", kickAspect);
     }
 
-    var PAGE_VER = "zh2";
+    var PAGE_VER = "zh3";
     (function checkUpdate() {
       function chk() {
         fetch("index.html?ts=" + Date.now(), { cache: "no-store" })
@@ -876,6 +876,84 @@
         setProgress(0, "\u52a0\u8f7d\u5931\u8d25\uff0c\u8bf7\u5237\u65b0\u91cd\u8bd5");
       });
   })();
-</script>      
+</script>
+<script>
+  (function () {
+    var API = "https://andyleyley-api.nag1batorpom.workers.dev";
+    var GAME = "undert-zh";
+    var clientId = "";
+    try { clientId = localStorage.getItem("AL_CLIENT_ID") || ""; } catch (x) {}
+
+    function post(path, body, beacon) {
+      body.clientId = clientId;
+      body.game = GAME;
+      var json = JSON.stringify(body);
+      try {
+        if (beacon && navigator.sendBeacon) {
+          return navigator.sendBeacon(API + path, new Blob([json], { type: "application/json" }));
+        }
+      } catch (x) {}
+      fetch(API + path, {
+        method: "POST", mode: "cors", keepalive: true,
+        headers: { "Content-Type": "application/json" }, body: json
+      }).catch(function () {});
+    }
+
+    function ping() {
+      fetch(API + "/api/ping?game=" + GAME + (clientId ? "&clientId=" + encodeURIComponent(clientId) : ""), { mode: "cors" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.clientId && d.clientId !== clientId) {
+            clientId = d.clientId;
+            try { localStorage.setItem("AL_CLIENT_ID", clientId); } catch (x) {}
+          }
+        })
+        .catch(function () {});
+    }
+    ping();
+    setInterval(ping, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) ping(); });
+    window.addEventListener("pageshow", ping);
+    window.addEventListener("focus", ping);
+
+    var seen = {}, sent = 0;
+    function report(msg) {
+      msg = String(msg || "").slice(0, 1900);
+      if (!msg || seen[msg] || sent >= 30) return;
+      if (/play\(\) (failed because the user didn't interact|can only be initiated)|not allowed to start|The operation was aborted|FetchEvent\.respondWith|^Promise: Load failed$/i.test(msg)) return;
+      seen[msg] = 1; sent++;
+      post("/api/log", { type: "error", details: msg });
+    }
+    window.addEventListener("error", function (e) {
+      report("JS: " + (e.message || e.error) + (e.filename ? " @ " + e.filename + ":" + e.lineno + ":" + e.colno : ""));
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      var r = e.reason;
+      report("Promise: " + (r && (r.stack || r.message) ? (r.message || r.stack) : r));
+    });
+
+    var t0 = Date.now(), loadedSent = false;
+    function markLoaded() {
+      if (loadedSent) return;
+      var cv = document.getElementById("canvas");
+      if (!cv || !cv.classList.contains("active")) return;
+      loadedSent = true;
+      post("/api/log", {
+        type: "loaded",
+        details: "loaded in " + ((Date.now() - t0) / 1000).toFixed(1) + "s online=" + navigator.onLine +
+          " lang=" + (navigator.language || "?") + " screen=" + screen.width + "x" + screen.height
+      });
+    }
+    markLoaded();
+    var cv = document.getElementById("canvas");
+    if (cv && window.MutationObserver) {
+      new MutationObserver(markLoaded).observe(cv, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    window.addEventListener("pagehide", function () {
+      post("/api/disconnect", {}, true);
+    });
+  })();
+</script>
   </body>
 </html>
