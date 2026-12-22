@@ -692,6 +692,27 @@
       }
     })();
 
+    var PAGE_VER = "dpad2";
+    (function checkUpdate() {
+      function chk() {
+        fetch("index.html?ts=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.text(); })
+          .then(function (t) {
+            var m = t.match(/PAGE_VER = "([^"]+)"/);
+            if (m && m[1] !== PAGE_VER) {
+              location.reload();
+            }
+          })
+          .catch(function () {});
+      }
+      setTimeout(chk, 1500);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+          chk();
+        }
+      });
+    })();
+
     var CACHE_VER = "20261222-2";
 
     function cacheRead() {
