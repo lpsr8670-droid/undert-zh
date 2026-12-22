@@ -462,6 +462,28 @@
       }
     }
 
+    var state = { recv: [], total: [], done: 0 };
+    for (var z = 0; z < PARTS; z++) {
+      state.recv[z] = 0;
+      state.total[z] = 0;
+    }
+
+    function report() {
+      var got = 0;
+      var tot = 0;
+      for (var k = 0; k < PARTS; k++) {
+        got += state.recv[k];
+        tot += state.total[k];
+      }
+      var frac = tot > 0 ? Math.min(1, got / tot) : state.done / PARTS;
+      var pct = Math.floor(frac * 100);
+      var txt = "\u8f7d\u5165\u6e38\u620f\u6570\u636e " + pct + "%";
+      if (got > 0) {
+        txt += " \u00b7 " + mb(got) + (tot > 0 ? "/" + mb(tot) : "") + " MB";
+      }
+      setProgress(pct, txt);
+    }
+
     function fetchPart(i) {
       var url = "game.unx.part" + (i + 1);
       return fetch(url).then(function (resp) {
@@ -469,27 +491,39 @@
           throw new Error("HTTP " + resp.status + " " + url);
         }
         var len = parseInt(resp.headers.get("content-length") || "0", 10);
+        if (len > 0) {
+          state.total[i] = len;
+          report();
+        }
         if (!resp.body || !resp.body.getReader) {
           return resp.arrayBuffer().then(function (buf) {
-            setProgress(Math.round(((i + 1) / PARTS) * 100), "\u8f7d\u5165\u4e2d " + (i + 1) + "/" + PARTS);
+            state.recv[i] = buf.byteLength;
+            if (!state.total[i]) {
+              state.total[i] = buf.byteLength;
+            }
+            state.done++;
+            report();
             return new Blob([buf]);
           });
         }
         var reader = resp.body.getReader();
         var chunks = [];
-        var recv = 0;
         function pump() {
           return reader.read().then(function (r) {
             if (r.done) {
+              if (!state.total[i]) {
+                state.total[i] = state.recv[i];
+              }
+              state.done++;
+              report();
               return new Blob(chunks);
             }
             chunks.push(r.value);
-            recv += r.value.length;
-            var frac = (i + (len ? recv / len : 0.5)) / PARTS;
-            setProgress(
-              Math.floor(frac * 100),
-              "\u8f7d\u5165\u6e38\u620f\u6570\u636e " + Math.floor(frac * 100) + "% \u00b7 " + mb(recv) + "/" + mb(len) + " MB"
-            );
+            state.recv[i] += r.value.length;
+            if (state.total[i] && state.recv[i] > state.total[i]) {
+              state.total[i] = state.recv[i];
+            }
+            report();
             return pump();
           });
         }
@@ -659,15 +693,12 @@
     })();
 
     setProgress(0, "\u8f7d\u5165\u4e2d\u2026");
-    var blobs = [];
-    var chain = Promise.resolve();
+    var fetches = [];
     for (var i = 0; i < PARTS; i++) {
-      chain = chain.then(fetchPart.bind(null, i)).then(function (blob) {
-        blobs.push(blob);
-      });
+      fetches.push(fetchPart(i));
     }
-    chain
-      .then(function () {
+    Promise.all(fetches)
+      .then(function (blobs) {
         setProgress(100, "\u542f\u52a8\u4e2d\u2026");
         start(URL.createObjectURL(new Blob(blobs)));
       })
