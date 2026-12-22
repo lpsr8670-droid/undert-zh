@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <base href="./">
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
+    <link rel="icon" href="data:,">
+    <title>UNDERTALE</title>
+    <style>
+      @-webkit-keyframes rotation {
+        from {
+          -webkit-transform: rotate(0deg);
+        }
+
+        to {
+          -webkit-transform: rotate(360deg);
+        }
+      }
+
+      @-moz-keyframes rotation {
+        from {
+          -moz-transform: rotate(0deg);
+        }
+
+        to {
+          -moz-transform: rotate(360deg);
+        }
+      }
+
+      @-o-keyframes rotation {
+        from {
+          -o-transform: rotate(0deg);
+        }
+
+        to {
+          -o-transform: rotate(360deg);
+        }
+      }
+
+      @keyframes rotation {
+        from {
+          transform: rotate(0deg);
+        }
+
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      html {
+        background: #FFFFFF;
+      }
+
+      body {
+        font-family: arial;
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        min-height: -webkit-fill-available;
+        min-height: fill-available;
+        min-height: 100vh; /* Otherwise contents can be covered by an address bar in Safari on iOS 15 */
+        min-width: 100vw;
+        background: radial-gradient(
+          56.63% 56.63% at 50% 43.37%,
+          transparent 0%,
+          transparent 100%
+        );
+		background-color: black;
+        display: flex;
+        flex-direction: column;
+        overflow-x: hidden;
+		place-items: center;
+      }
+
+      body.scrollingDisabled {
+        overflow: hidden;
+      }
+
+      .emscripten {
+        padding-right: 0;
+        display: block;
+      }
+
+      div.emscripten {
+        text-align: center;
+		font-family: "Lucida Console", Monaco, monospace;
+      }
+
+      /* the canvas *must not* have any border or padding, or mouse coords will be wrong */
+      canvas.emscripten {
+        display: none;
+        background-color: black;
+        position: flex;
+        transition: opacity 5s ease-in;
+        -webkit-transition: opacity 5s ease-in;
+        opacity: 0;
+        filter: blur(0) grayscale(0);
+        image-rendering: optimizeSpeed;             /* Older versions of FF          */
+        image-rendering: -moz-crisp-edges;          /* FF 6.0+                       */
+        image-rendering: -webkit-optimize-contrast; /* Safari                        */
+        image-rendering: -o-crisp-edges;            /* OS X & Windows Opera (12.02+) */
+        image-rendering: pixelated;                 /* Awesome future-browsers       */
+        -ms-interpolation-mode: nearest-neighbor;   /* IE                            */
+      }
+
+      canvas.active {
+        animation-name: fadeIn;
+        animation-duration: 2s;
+        opacity: 1;
+      }
+
+      canvas.paused {
+        animation-name: blur;
+        animation-duration: 0.5s;
+        filter: blur(2px) grayscale(1);
+      }
+
+      canvas.unpaused {
+        animation-name: none;
+      }
+
+      canvas.animatedSizeTransitions {
+        transition: width 0.3s ease, height 0.3s ease;
+      }
+
+      @keyframes fadeIn {
+        0% {
+          opacity: 0;
+        }
+
+        100% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes blur {
+        0% {
+          filter: blur(0) grayscale(0);
+        }
+
+        100% {
+          filter: blur(2px) grayscale(1);
+        }
+      }
+
+      .spinner {
+        height: 30px;
+        width: 30px;
+
+        -webkit-animation: rotation 0.8s linear infinite;
+        -moz-animation: rotation 0.8s linear infinite;
+        -o-animation: rotation 0.8s linear infinite;
+        animation: rotation 0.8s linear infinite;
+
+        border: 5px solid #bdff00;
+        border-top: 5px solid #719900;
+        border-radius: 100%;
+      }
+
+      #status {
+        display: inline-block;
+        vertical-align: top;
+        font-weight: bold;
+        color: white;
+      }
+
+      #progress {
+        width: 250px;
+        height: 10px;
+        -webkit-appearance: none;
+        appearance: none;
+        padding: 5px;
+      }
+
+      /* Determines the style of the background of the progress bar */
+      progress[value]::-webkit-progress-bar {
+        background-color: #8492a6;
+        height: 10px;
+        border-radius: 15px;
+      }
+      /* Determines the style of the completed part of the progress bar */
+      progress[value]::-webkit-progress-value {
+        background-image: -webkit-linear-gradient(left, #719900, #bdff00);
+        height: 10px;
+        border-radius: 15px;
+      }
+
+      div.loading {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        pointer-events: none;
+      }
+      div.loading > * {
+        padding: 10px;
+        margin: 10px;
+      }
+
+      .output-container {
+        text-align: center;
+        margin-top: auto;
+      }
+      .output-button {
+        border: none;
+        width: 200px;
+        height: 25px;
+        margin: 5px;
+        border-radius: 5px;
+        cursor: pointer;
+        background-color: black;
+        color: white;
+		outline-color: #20c20e;
+		outline-style: dashed;
+        font-family: "Lucida Console", Monaco, monospace;
+      }
+
+      #output {
+        display: none;
+        height: 200px;
+        background-color: black;
+        color: white;
+        font-family: "Lucida Console", Monaco, monospace;
+        outline: none;
+        border: none;
+        padding: 0;
+        width: 100%;
+      }
+
+      #message-container {
+        display: none;
+        min-height: 50px;
+        background-color: rgba(20, 20, 20, 0.5);
+        outline: none;
+        border: none;
+        padding: 0;
+        width: 100%;
+        position: absolute;
+        top: 0;
+      }
+
+      #messages {
+        margin-left: 50px;
+        color: white;
+        font-family: "Lucida Console", Monaco, monospace;
+        outline: none;
+        border: none;
+        padding: 0;
+      }
+
+      img.qrCode {
+         opacity: 1.0;
+         width: 50%;
+         height: 50%;
+      }
+
+      #pauseMenuContainer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      #pauseMenuContainer[hidden] {
+        display: none !important;
+        opacity: 0;
+      }
+
+      #pauseMenuBorder {
+        background: linear-gradient(135deg, #FA1E4E, transparent 40%);
+        padding: 1px;
+        border-radius: 4px;
+        clip-path: polygon(10.5px 0, 100% 0, 100% 100%, 0 100%, 0 10.5px);
+        width: 70vw;
+        max-width: 400px;
+      }
+
+      #pauseMenu {
+        display: flex;
+        flex-direction: column;
+        padding: 60px 30px 60px 30px;
+        background: linear-gradient(180deg, #2E273F 16.15%, rgba(46, 39, 63, 0.79) 56.25%, #2E273F 91.15%);
+        border-radius: 4px;
+        clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+        animation-name: fadeIn;
+        animation-duration: 0.5s;
+        opacity: 1;
+      }
+
+      #pauseMenu button {
+        font-weight: 500;
+        font-size: 17px;
+        color: white;
+        background: #FA1E4E;
+        border: 1px solid #FA1E4E;
+        border-radius: 6px;
+        padding: 12px 24px;
+        margin: 5px 0;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      #pauseMenu button#quitButton {
+        background: #FA1E4E40;
+      }
+
+      #pauseMenu button:hover {
+        filter: brightness(1.15);
+      }
+
+      #pauseMenu button:active {
+        filter: brightness(0.85);
+      }
+
+      #pauseMenu button[hidden] {
+        display: none;
+      }
+    
+      #touchui {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 18px;
+        pointer-events: none;
+        z-index: 50;
+        touch-action: none;
+      }
+      #touchui[hidden] { display: none !important; }
+      #stick {
+        position: relative;
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.07);
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        pointer-events: auto;
+        touch-action: none;
+      }
+      #stickKnob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 58px;
+        height: 58px;
+        margin: -29px 0 0 -29px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.25);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        will-change: transform;
+      }
+      #keys {
+        display: grid;
+        grid-template-columns: repeat(2, 60px);
+        grid-gap: 12px;
+        pointer-events: none;
+      }
+      #keys .tbtn {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.28);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font: bold 17px "Lucida Console", Monaco, monospace;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: none;
+        pointer-events: auto;
+        padding: 0;
+      }
+      #keys .tbtn.on { background: rgba(255, 255, 255, 0.38); }
+      #fsbtn {
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(0, 0, 0, 0.45);
+        color: #fff;
+        font-size: 18px;
+        line-height: 1;
+        z-index: 60;
+        cursor: pointer;
+      }
+</style>
+  </head>
+  <body>
+    <div id="touchui" hidden>
+      <div id="stick"><div id="stickKnob"></div></div>
+      <div id="keys">
+        <button class="tbtn" data-kc="90">Z</button>
+        <button class="tbtn" data-kc="88">X</button>
+        <button class="tbtn" data-kc="67">C</button>
+        <button class="tbtn" data-kc="16">&#8679;</button>
+      </div>
+    </div>
+    <button id="fsbtn" title="Fullscreen" aria-label="Fullscreen">&#9974;</button>
+    <canvas
+      class="emscripten"
+      id="canvas"
+      oncontextmenu="event.preventDefault()"
+      tabindex="-1"
+    >
+    </canvas>
+    <div id="pauseMenuContainer" hidden>
+      <div id="pauseMenuBorder">
+        <div id="pauseMenu">
+          <button id="resumeButton" onclick="resume()">
+            Resume
+          </button>
+          <button id="quitButton" onclick="quitIfSupported()">
+            Quit
+          </button>
+        </div>
+        </div>
+    </div>
+    <div class="loading">
+      <div class="spinner" id="spinner"></div>
+      <div class="emscripten" id="status">Downloading...</div>
+
+      <progress value="0" max="100" id="progress" hidden="1"></progress>
+    </div>
+
+    <div id="message-container">
+      <div id="messages">
+      </div>
+    </div>
+    <script>
+  (function () {
+    var PARTS = 5;
+    var statusEl = document.getElementById("status");
+    var progEl = document.getElementById("progress");
+    var loadingEl = document.querySelector(".loading");
+
+    function mb(b) {
+      return (b / 1048576).toFixed(1);
+    }
+
+    function setProgress(pct, text) {
+      if (progEl) {
+        progEl.hidden = false;
+        progEl.value = pct;
+      }
+      if (statusEl) {
+        statusEl.textContent = text;
+      }
+    }
+
+    function fetchPart(i) {
+      var url = "game.unx.part" + (i + 1);
+      return fetch(url).then(function (resp) {
+        if (!resp.ok) {
+          throw new Error("HTTP " + resp.status + " " + url);
+        }
+        var len = parseInt(resp.headers.get("content-length") || "0", 10);
+        if (!resp.body || !resp.body.getReader) {
+          return resp.arrayBuffer().then(function (buf) {
+            setProgress(Math.round(((i + 1) / PARTS) * 100), "\u8f7d\u5165\u4e2d " + (i + 1) + "/" + PARTS);
+            return new Blob([buf]);
+          });
+        }
+        var reader = resp.body.getReader();
+        var chunks = [];
+        var recv = 0;
+        function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              return new Blob(chunks);
+            }
+            chunks.push(r.value);
+            recv += r.value.length;
+            var frac = (i + (len ? recv / len : 0.5)) / PARTS;
+            setProgress(
+              Math.floor(frac * 100),
+              "\u8f7d\u5165\u6e38\u620f\u6570\u636e " + Math.floor(frac * 100) + "% \u00b7 " + mb(recv) + "/" + mb(len) + " MB"
+            );
+            return pump();
+          });
+        }
+        return pump();
+      });
+    }
+
+    function loadScript(src) {
+      var el = document.createElement("script");
+      el.src = src;
+      document.body.appendChild(el);
+    }
+
+    function start(blobUrl) {
+      window.gameUnxUrl = blobUrl;
+      var originalFetch = window.fetch;
+      window.fetch = function () {
+        var args = Array.prototype.slice.call(arguments);
+        var url = args[0];
+        if (typeof url === "string" && url.indexOf("game.unx") >= 0) {
+          args[0] = window.gameUnxUrl;
+        } else if (url instanceof Request && url.url.indexOf("game.unx") >= 0) {
+          args[0] = new Request(window.gameUnxUrl, url);
+        }
+        return originalFetch.apply(this, args);
+      };
+      var originalOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        var rest = Array.prototype.slice.call(arguments, 2);
+        if (typeof url === "string" && url.indexOf("game.unx") >= 0) {
+          url = window.gameUnxUrl;
+        }
+        return originalOpen.apply(this, [method, url].concat(rest));
+      };
+      loadScript("index.js");
+      loadScript("runner.js");
+    }
+
+    (function watchCanvas() {
+      var cv = document.getElementById("canvas");
+      if (!cv || !window.MutationObserver) {
+        return;
+      }
+      new MutationObserver(function () {
+        if (cv.classList.contains("active") && loadingEl) {
+          loadingEl.style.display = "none";
+        }
+      }).observe(cv, { attributes: true, attributeFilter: ["class"] });
+    })();
+
+    (function initTouch() {
+      var ui = document.getElementById("touchui");
+      if (!ui) {
+        return;
+      }
+      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (!coarse && !("ontouchstart" in window)) {
+        return;
+      }
+      ui.hidden = false;
+      var NAMES = { 37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 90: "z", 88: "x", 67: "c", 16: "Shift" };
+      var CODES = { 37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 90: "KeyZ", 88: "KeyX", 67: "KeyC", 16: "ShiftLeft" };
+
+      function send(type, kc) {
+        var ev = new KeyboardEvent(type, { bubbles: true, cancelable: true, key: NAMES[kc], code: CODES[kc] });
+        Object.defineProperty(ev, "keyCode", { get: function () { return kc; } });
+        Object.defineProperty(ev, "which", { get: function () { return kc; } });
+        Object.defineProperty(ev, "charCode", { get: function () { return 0; } });
+        var target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
+        target.dispatchEvent(ev);
+      }
+
+      var stick = document.getElementById("stick");
+      var knob = document.getElementById("stickKnob");
+      var padId = null;
+      var dirs = [];
+      var DEAD = 0.34;
+
+      function setDirs(next) {
+        dirs.forEach(function (kc) {
+          if (next.indexOf(kc) < 0) send("keyup", kc);
+        });
+        next.forEach(function (kc) {
+          if (dirs.indexOf(kc) < 0) send("keydown", kc);
+        });
+        dirs = next;
+      }
+
+      function move(e) {
+        var r = stick.getBoundingClientRect();
+        var max = r.width / 2;
+        var dx = e.clientX - (r.left + max);
+        var dy = e.clientY - (r.top + max);
+        var len = Math.sqrt(dx * dx + dy * dy);
+        if (len > max) {
+          dx *= max / len;
+          dy *= max / len;
+        }
+        knob.style.transform = "translate(" + dx + "px," + dy + "px)";
+        var t = max * DEAD;
+        var next = [];
+        if (dx < -t) next.push(37);
+        if (dx > t) next.push(39);
+        if (dy < -t) next.push(38);
+        if (dy > t) next.push(40);
+        setDirs(next);
+      }
+
+      function endPad(e) {
+        if (padId !== e.pointerId) {
+          return;
+        }
+        padId = null;
+        knob.style.transform = "";
+        setDirs([]);
+      }
+
+      stick.addEventListener("pointerdown", function (e) {
+        padId = e.pointerId;
+        stick.setPointerCapture(padId);
+        move(e);
+        e.preventDefault();
+      });
+      stick.addEventListener("pointermove", function (e) {
+        if (padId === e.pointerId) {
+          move(e);
+          e.preventDefault();
+        }
+      });
+      stick.addEventListener("pointerup", endPad);
+      stick.addEventListener("pointercancel", endPad);
+
+      Array.prototype.forEach.call(document.querySelectorAll(".tbtn"), function (b) {
+        var kc = parseInt(b.getAttribute("data-kc"), 10);
+        var id = null;
+        b.addEventListener("pointerdown", function (e) {
+          id = e.pointerId;
+          b.setPointerCapture(id);
+          b.classList.add("on");
+          send("keydown", kc);
+          e.preventDefault();
+        });
+        function up(e) {
+          if (id !== e.pointerId) {
+            return;
+          }
+          id = null;
+          b.classList.remove("on");
+          send("keyup", kc);
+        }
+        b.addEventListener("pointerup", up);
+        b.addEventListener("pointercancel", up);
+      });
+
+      var fsb = document.getElementById("fsbtn");
+      if (fsb) {
+        fsb.addEventListener("click", function (e) {
+          e.preventDefault();
+          var el = document.documentElement;
+          if (document.fullscreenElement) {
+            document.exitFullscreen && document.exitFullscreen();
+          } else if (el.requestFullscreen) {
+            el.requestFullscreen().catch(function () {});
+          }
+        });
+      }
+    })();
+
+    setProgress(0, "\u8f7d\u5165\u4e2d\u2026");
+    var blobs = [];
+    var chain = Promise.resolve();
+    for (var i = 0; i < PARTS; i++) {
+      chain = chain.then(fetchPart.bind(null, i)).then(function (blob) {
+        blobs.push(blob);
+      });
+    }
+    chain
+      .then(function () {
+        setProgress(100, "\u542f\u52a8\u4e2d\u2026");
+        start(URL.createObjectURL(new Blob(blobs)));
+      })
+      .catch(function (err) {
+        console.error("load failed:", err);
+        setProgress(0, "\u52a0\u8f7d\u5931\u8d25\uff0c\u8bf7\u5237\u65b0\u91cd\u8bd5");
+      });
+  })();
+</script>      
+  </body>
+</html>
